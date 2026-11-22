@@ -20,8 +20,10 @@ actual code, not a marketing summary.
 
 ## What runs on-device (always, offline)
 
-- URL cleaning is done by the bundled [ClearURLs](https://github.com/ClearURLs/Rules)
-  ruleset shipped inside the app (`:core` module). Pasting, sharing, or cleaning
+- URL cleaning is done by the bundled
+  [Link Clear rules](https://github.com/kisst/link-clear-rules) (a fork of
+  ClearURLs) shipped inside the app (`:core` module), plus any local rules you
+  add. Pasting, sharing, or cleaning
   the clipboard with the Quick Settings tile does not touch the network.
 - Cleaning happens in response to explicit foreground actions only. The app runs
   **no background clipboard monitor** and requests **no runtime permissions**.
@@ -60,18 +62,22 @@ There are two modes (setting `resolver_mode`, default `OFF`):
 When the resolver is off (the default), the `:unshorten` code path is a no-op
 that performs zero network I/O.
 
-### 2. Manual ruleset update — "Update rules now" (never automatic)
+### 2. Rule downloads — "Update rules now" and rule URLs you add (never automatic)
 
-The app ships with a bundled ClearURLs ruleset and works fully offline. If you
-tap **Update rules now**, a WorkManager job downloads a fresh ruleset over an
-unmetered connection from a single fixed host:
+The app ships with a bundled ruleset and works fully offline. If you tap
+**Update rules now**, a WorkManager job downloads fresh rules over an unmetered
+connection from:
 
-- `https://rules2.clearurls.xyz/data.minify.json`
+- `https://kisst.github.io/link-clear-rules/data.minify.json` (the default
+  rules), or the location you set instead in Settings → Rules;
+- every extension URL you added in Settings → Rules.
 
-The download is HTTPS-only, size-capped (5 MB), time-bounded, and structurally
-validated before use. This request sends only a standard HTTP GET to the
-ClearURLs distribution host; it does **not** include any of your links or
-personal data. It never runs unless you explicitly trigger it.
+Changing the default location or adding an extension URL also downloads it once
+straight away, since you just asked for those rules.
+
+Every download is HTTPS-only, size-capped (5 MB), time-bounded, and validated
+before use. Each request is a plain HTTP GET; it does **not** include any of
+your links or personal data. Nothing is downloaded unless you trigger it.
 
 ## What is stored on your device
 
@@ -80,29 +86,37 @@ file, app-private storage). It contains only your settings:
 
 - resolver mode, your custom resolver URL, and the automatic-action preferences.
 
+It also keeps your rule sources in app-private files: which sources are
+enabled, a changed default rules location, the extension URLs you added, any
+rules you pasted in, and the last downloaded copy of each.
+
 **Link Clear keeps no history of the links you clean.** URLs are processed in
 memory for the current action and are not written to a database, log, or history
 list by the app.
 
 ### Backup handling
 
-Because a custom resolver URL may embed a personal API key, the settings
-DataStore is **excluded** from Android cloud backup and device-to-device
-transfer (see `res/xml/data_extraction_rules.xml` and `res/xml/backup_rules.xml`).
-The rest of the app is eligible for the normal Android backup mechanism, but no
-link data is stored there because none is persisted.
+Nothing the app stores is included in Android cloud backup or device-to-device
+transfer. The backup rules are an empty allowlist (see
+`res/xml/data_extraction_rules.xml` and `res/xml/backup_rules.xml`), because a
+custom resolver URL or a rules URL may embed a personal API key. The downside is
+that your rule extensions and pasted rules don't move to a new phone; add them
+again there.
 
 ## Permissions
 
 - `android.permission.INTERNET` — required only for the opt-in resolver and the
-  manual rules update described above. No other permissions are requested.
+  user-triggered rule downloads described above. No other permissions are requested.
 
 ## Third parties
 
 Link Clear has no servers of its own. Data leaves your device only to hosts you
 opt into:
 
-- **ClearURLs distribution host** (`rules2.clearurls.xyz`) — only when you tap
+- **GitHub Pages** (`kisst.github.io`), which hosts the default rules — only
+  when you tap "Update rules now" (or reset the rules location). It receives a
+  plain ruleset download request, no user data, under GitHub's terms.
+- **A rules location or extension URL you set** — only when you set it or tap
   "Update rules now"; receives a plain ruleset download request, no user data.
 - **A shortener host** — only in DIRECT resolver mode; receives the shortened
   link you are expanding (and thus your IP), same as opening it in a browser.
