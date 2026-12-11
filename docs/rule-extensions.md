@@ -13,6 +13,7 @@ in the rules repo. Extensions use the same format.
 
 - [How sources combine](#how-sources-combine)
 - [A first local extension](#a-first-local-extension)
+- [Unwrapping redirect links](#unwrapping-redirect-links)
 - [Fixing a default rule](#fixing-a-default-rule)
 - [Extensions from a URL](#extensions-from-a-url)
 - [Changing the default location](#changing-the-default-location)
@@ -69,12 +70,66 @@ https://www.example.org/a?session_tag=1&utm_source=nl&id=2
 rules, which still apply; `id` stays.
 
 Only `urlPattern` is required. Leave out the fields you don't need (`rules`,
-`exceptions`, `redirections`, `rawRules`, `referralMarketing`,
-`completeProvider`). Several providers can go in one extension.
+`exceptions`, `redirections`, `redirectRules`, `rawRules`,
+`referralMarketing`, `completeProvider`). Several providers can go in one extension.
 
 The rules are checked when you save. A mistake is reported with the provider's
 name, for example *Provider "example.org" has an invalid pattern:
 (unclosed*, and nothing is saved until it is fixed.
+
+## Unwrapping redirect links
+
+Many sites send links through a wrapper that carries the real destination in
+a parameter, such as `https://wrap.example/go?to=https%3A%2F%2Fshop.example%2Fa`.
+Link Clear replaces such a link with its destination and then cleans that. It
+works offline: the destination is decoded from the link itself, nothing is
+opened.
+
+For a destination that is percent-encoded (or plain), a `redirections` pattern
+captures it:
+
+```json
+{
+  "providers": {
+    "wrap.example": {
+      "urlPattern": "^https?:\\/\\/wrap\\.example\\/",
+      "redirections": ["^https?:\\/\\/wrap\\.example\\/go\\?(?:[^#]*?&)?to=([^&#]+)"]
+    }
+  }
+}
+```
+
+```text
+https://wrap.example/go?to=https%3A%2F%2Fshop.example%2Fa%3Futm_source%3Dnl&sig=1
+-> https://shop.example/a
+```
+
+When the destination is encoded another way, such as base64, use
+`redirectRules`, which declare the decoding steps. This one is for a wrapper
+that puts the destination in `t` as base64url:
+
+```json
+{
+  "providers": {
+    "wrap.example": {
+      "urlPattern": "^https?:\\/\\/wrap\\.example\\/",
+      "redirectRules": [
+        {
+          "id": "wrap-t",
+          "match": { "regex": "[?&]t=([A-Za-z0-9_-]+)" },
+          "preprocessors": [{ "type": "base64UrlDecode", "inputs": [1] }]
+        }
+      ]
+    }
+  }
+}
+```
+
+The app only follows a destination that decodes to an http(s) link, so a
+rule that captures the wrong thing leaves the link alone. `redirectRules` is
+the ClearURLs add-on's format and the app decodes exactly as the add-on does.
+All fields and decoding steps are described in
+[Writing rules](https://github.com/kisst/link-clear-rules/blob/main/docs/writing-rules.md#7-an-encoded-destination).
 
 ## Fixing a default rule
 
@@ -172,9 +227,9 @@ from somewhere else, for example your own mirror of Link Clear rules.
 |---------|---------|------------|
 | *Not a valid ClearURLs-format ruleset: ...* | Not valid JSON, or a provider has no `urlPattern` | Check brackets, commas and quotes |
 | *Provider "name" has an invalid pattern: ...* | Not a valid regular expression | Often a missing `\\` before `.`, `/` or `?` |
+| *Provider "name": redirect rule ...* | A `redirectRules` entry is incomplete, unknown or refers to a missing group | Compare it with the guide |
 | *Ruleset has no providers* | `"providers"` is empty | Add at least one provider |
 | *Downloaded rules are not a complete ruleset* | The default location serves partial rules or no rules | Use a complete ruleset, or add it as an extension |
-| *Download failed: ...* (other) | Network error, timeout or HTTP error | Open the URL in a browser; the app retries a few times |
 | *Download failed: ...* (other) | Network error, timeout or HTTP error | Check the URL in a browser; the app retries a few times |
 | *Not downloaded yet* | No successful download yet; for the default, the bundled rules are in use | Tap "Update rules now" on Wi-Fi |
 | A rule doesn't apply | Name case differs (`UTM_SOURCE`), `urlPattern` or an exception doesn't fit, or the source is off | Copy names from the real link |

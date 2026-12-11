@@ -78,7 +78,9 @@ object RuleHelp {
                     "rules: names of parameters to remove, such as \"session_tag\" or \"ref_[a-z]+\".",
                     "exceptions: links where this block must not apply.",
                     "redirections: a pattern whose first group (...) is the real destination of a " +
-                        "wrapped link.",
+                        "wrapped link, percent-encoded or plain.",
+                    "redirectRules: for a destination encoded another way, such as base64. See the " +
+                        "full guide below.",
                     "rawRules: text to delete from the link when it isn't a name=value parameter.",
                 ),
             ),
