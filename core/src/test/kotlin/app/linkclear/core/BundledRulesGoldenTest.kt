@@ -52,6 +52,37 @@ class BundledRulesGoldenTest {
                     "&_x_sessn_id=abc123defg",
                 "https://www.temu.com/hu-en/product-desc-601100171620802.html",
             ),
+            // Rules adopted from the upstream ClearURLs backlog by Link Clear rules.
+            // X "Copy link" fingerprint `a` (plus the long-standing `s`).
+            Case(
+                "https://x.com/someone/status/2115653182814613911?a=uimaJy3bBcbyfnLBrjs&s=20",
+                "https://x.com/someone/status/2115653182814613911",
+            ),
+            // Instagram share id `igsi`.
+            Case(
+                "https://www.instagram.com/reel/Db8u4REpzUb/?igsi=azBrY2s1NDd",
+                "https://www.instagram.com/reel/Db8u4REpzUb/",
+            ),
+            // YouTube mobile-app share id `is`; the timestamp `t` preserved.
+            Case(
+                "https://youtu.be/dQw4w9WgXcQ?is=AbCdEfGh123&t=42",
+                "https://youtu.be/dQw4w9WgXcQ?t=42",
+            ),
+            // Threads (new provider) sharer id `xmt`.
+            Case(
+                "https://www.threads.com/@someone/post/C1a2b3c4d5e?xmt=AQGzAbCdEf",
+                "https://www.threads.com/@someone/post/C1a2b3c4d5e",
+            ),
+            // Global ad-click ids: TikTok ttclid, Google iOS gbraid; real `id` preserved.
+            Case(
+                "https://shop.example.com/p?id=7&ttclid=E.C.P.abc&gbraid=0AAA",
+                "https://shop.example.com/p?id=7",
+            ),
+            // Instagram's link wrapper resolves to its http(s) target.
+            Case(
+                "https://l.instagram.com/?u=https%3A%2F%2Fexample.com%2Fpage&e=AT0abc",
+                "https://example.com/page",
+            ),
         )
 
     @Test fun `bundled ruleset cleans real-world urls`() {
