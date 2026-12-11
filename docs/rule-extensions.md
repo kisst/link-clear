@@ -54,6 +54,10 @@ Rules, tap **Add local rules**, give it a name, and paste:
 }
 ```
 
+The editor has the same example built in: tap **Insert example** to fill an
+empty editor with it, or **Help** for an offline summary of the format and
+the rules below.
+
 Tap **Save**, then share a link to Link Clear:
 
 ```text

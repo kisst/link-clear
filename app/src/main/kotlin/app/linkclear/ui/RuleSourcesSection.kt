@@ -142,6 +142,9 @@ private fun SourceDialogHost(
                 onConfirm = { _, url -> actions.onSetDefaultLocation(url) },
                 onDismiss = onDismiss,
                 extraAction = "Reset to default" to { actions.onSetDefaultLocation(null) },
+                hint =
+                    "Must be a complete ruleset, such as a mirror of Link Clear rules. To add a few " +
+                        "rules of your own, use an extension instead.",
             )
         SourceDialog.AddRemote ->
             SourceEditorDialog(
@@ -152,6 +155,10 @@ private fun SourceDialogHost(
                 multiLineBody = false,
                 onConfirm = { name, url -> actions.onAddRemote(name, url) },
                 onDismiss = onDismiss,
+                hint =
+                    "Rules in ClearURLs JSON format, applied on top of the default ones. Partial " +
+                        "rules are fine. Downloaded now and whenever you tap \"Update rules now\".",
+                withHelp = true,
             )
         is SourceDialog.EditLocal ->
             SourceEditorDialog(
@@ -162,6 +169,9 @@ private fun SourceDialogHost(
                 multiLineBody = true,
                 onConfirm = { name, content -> actions.onSaveLocal(dialog.id, name, content) },
                 onDismiss = onDismiss,
+                hint = "Only \"urlPattern\" is required. Tap Help for the format and examples.",
+                withHelp = true,
+                example = RuleHelp.EXAMPLE,
             )
         is SourceDialog.ConfirmDelete ->
             AlertDialog(
@@ -217,6 +227,9 @@ private fun RuleSourceRow(
 /**
  * Name + body editor. [initialName] null hides the name field. [extraAction] adds
  * a third button (label to action) that closes the dialog when it succeeds.
+ * [hint] is shown above the fields. [withHelp] adds a Help button opening
+ * [RuleHelpDialog]; with an [example], an "Insert example" button fills an empty
+ * body with it.
  */
 @Composable
 private fun SourceEditorDialog(
@@ -228,10 +241,21 @@ private fun SourceEditorDialog(
     onConfirm: suspend (String, String) -> String?,
     onDismiss: () -> Unit,
     extraAction: Pair<String, suspend () -> String?>? = null,
+    hint: String? = null,
+    withHelp: Boolean = false,
+    example: String? = null,
 ) {
     var name by remember { mutableStateOf(initialName.orEmpty()) }
     var body by remember { mutableStateOf(initialBody) }
     var error by remember { mutableStateOf<String?>(null) }
+    var showHelp by remember { mutableStateOf(false) }
+    val insertExample: (() -> Unit)? =
+        example?.takeIf { body.isBlank() }?.let { text ->
+            {
+                body = text
+                error = null
+            }
+        }
     val scope = rememberCoroutineScope()
 
     fun submit(action: suspend () -> String?) {
@@ -246,6 +270,13 @@ private fun SourceEditorDialog(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                hint?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (initialName != null) {
                     OutlinedTextField(
                         value = name,
@@ -283,9 +314,20 @@ private fun SourceEditorDialog(
                 if (extraAction != null) {
                     TextButton(onClick = { submit(extraAction.second) }) { Text(extraAction.first) }
                 }
+                if (withHelp) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { showHelp = true }) { Text("Help") }
+                        if (example != null) {
+                            TextButton(onClick = { insertExample?.invoke() }, enabled = insertExample != null) {
+                                Text("Insert example")
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = { TextButton(onClick = { submit { onConfirm(name.trim(), body.trim()) } }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+    if (showHelp) RuleHelpDialog(onInsertExample = insertExample, onDismiss = { showHelp = false })
 }
