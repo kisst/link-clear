@@ -20,3 +20,4 @@ that supersedes the old one rather than editing history.
 | [0006](0006-tooling.md) | Build tooling and quality gates | Accepted |
 | [0007](0007-release-and-packaging.md) | Release and packaging | Accepted |
 | [0008](0008-own-rules-fork-with-extensions.md) | Maintain our own rules fork; relocatable default plus extensions | Accepted |
+| [0009](0009-clearurls-redirect-decoding.md) | Decode redirect targets exactly as the ClearURLs add-on does | Accepted |

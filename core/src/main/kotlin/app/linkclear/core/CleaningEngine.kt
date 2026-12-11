@@ -1,7 +1,5 @@
 package app.linkclear.core
 
-import java.net.URLDecoder
-
 class CleaningEngine(private val ruleSet: RuleSet) {
     private companion object {
         /** Max redirection hops followed per URL, to bound cost and prevent loops. */
@@ -12,9 +10,12 @@ class CleaningEngine(private val ruleSet: RuleSet) {
         val provider: Provider,
         val urlPattern: Regex,
         val exceptions: List<Regex>,
-        val redirections: List<Regex>,
+        val redirects: List<Redirect>,
         val rawRules: List<Regex>,
     )
+
+    /** A compiled redirect: where to look, and how to turn the captures into a destination. */
+    private class Redirect(val expression: Regex, val resolve: (List<String?>) -> String?)
 
     private val compiled: List<CompiledProvider> =
         ruleSet.providers.mapNotNull { p ->
@@ -23,7 +24,7 @@ class CleaningEngine(private val ruleSet: RuleSet) {
                     provider = p,
                     urlPattern = Regex(p.urlPattern, RegexOption.IGNORE_CASE),
                     exceptions = p.exceptions.map { Regex(it, RegexOption.IGNORE_CASE) },
-                    redirections = p.redirections.map { Regex(it, RegexOption.IGNORE_CASE) },
+                    redirects = compileRedirects(p),
                     rawRules = p.rawRules.map { Regex(it, RegexOption.IGNORE_CASE) },
                 )
             } catch (_: java.util.regex.PatternSyntaxException) {
@@ -57,22 +58,18 @@ class CleaningEngine(private val ruleSet: RuleSet) {
         // about — before any redirect-following rewrites `current`.
         val blocked = applicable(current).any { it.provider.completeProvider }
 
-        // 1. Follow redirections (bounded by MAX_REDIRECTS to prevent loops).
-        var i = 0
-        while (i < MAX_REDIRECTS) {
-            val provs = applicable(current)
-            // Takes the first redirection across all applicable providers, so the
-            // hop chosen is order-dependent on the compiled provider list when
-            // more than one provider matches. The bound above guarantees
-            // termination regardless of ordering.
-            val redirected =
-                provs.asSequence()
-                    .flatMap { it.redirections.asSequence() }
-                    .mapNotNull { it.find(current)?.groupValues?.getOrNull(1) }
-                    .firstOrNull() ?: break
-            current = URLDecoder.decode(redirected, "UTF-8")
+        // 1. Follow redirects (bounded by MAX_REDIRECTS to prevent loops).
+        // Takes the first destination found across all applicable providers,
+        // so the hop chosen is order-dependent on the compiled provider list
+        // when more than one provider matches. The bound guarantees
+        // termination regardless of ordering.
+        var hops = 0
+        var target = redirectOnce(current)
+        while (target != null && target != current && hops < MAX_REDIRECTS) {
+            current = target
             changed = true
-            i++
+            hops++
+            target = redirectOnce(current)
         }
 
         // Split off the fragment before any param stripping/tidying, so a
@@ -116,6 +113,60 @@ class CleaningEngine(private val ruleSet: RuleSet) {
         if (fragment != null) current += fragment
         return CleanResult(url, current, removed, changed, blocked = blocked)
     }
+
+    /**
+     * Compiles a provider's redirects the way the ClearURLs add-on does:
+     * `redirectRules` first, in order, skipping entries that don't compile and
+     * repeated ids; then `redirections`, skipping any pattern a declared rule
+     * already uses (so a declared rule can replace a legacy one) and repeats.
+     */
+    private fun compileRedirects(p: Provider): List<Redirect> {
+        val ids = mutableSetOf<String>()
+        val patterns = mutableSetOf<String>()
+        val declared =
+            p.redirectRules.mapNotNull { rule ->
+                val options = if (rule.caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
+                compileOrNull(rule.regex, options)
+                    ?.takeIf { rule.id !in ids }
+                    ?.let { expression ->
+                        ids += rule.id
+                        patterns += rule.regex
+                        Redirect(expression, rule::resolve)
+                    }
+            }
+        val legacy =
+            p.redirections
+                .filter { it.isNotEmpty() && patterns.add(it) }
+                .mapNotNull { compileOrNull(it, setOf(RegexOption.IGNORE_CASE)) }
+                .map { expression ->
+                    Redirect(expression) { captures ->
+                        captures.firstOrNull()?.takeIf { it.isNotEmpty() }?.let(RedirectDecoder::decodeLegacy)
+                    }
+                }
+        return declared + legacy
+    }
+
+    private fun compileOrNull(
+        pattern: String,
+        options: Set<RegexOption>,
+    ): Regex? =
+        try {
+            Regex(pattern, options)
+        } catch (_: java.util.regex.PatternSyntaxException) {
+            null
+        }
+
+    /** One redirect hop, as the ClearURLs add-on takes it; null if no rule applies. For tests. */
+    internal fun redirectOnce(url: String): String? = applicable(url).firstNotNullOfOrNull { redirectTarget(it, url) }
+
+    /** Destination of the provider's first redirect that matches [url] and resolves. */
+    private fun redirectTarget(
+        cp: CompiledProvider,
+        url: String,
+    ): String? =
+        cp.redirects.firstNotNullOfOrNull { redirect ->
+            redirect.expression.find(url)?.let { m -> redirect.resolve(m.groups.drop(1).map { it?.value }) }
+        }
 
     private fun tidy(url: String): String {
         var u = url.replace("?&", "?").replace("&&", "&")

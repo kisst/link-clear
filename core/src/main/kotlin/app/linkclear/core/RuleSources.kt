@@ -91,15 +91,47 @@ fun validateCustomRules(
     if (ruleSet.providers.size > maxProviders) {
         return RuleValidation.Invalid("Ruleset has too many providers (${ruleSet.providers.size})")
     }
-    for (p in ruleSet.providers) {
-        val patterns = listOf(p.urlPattern) + p.rules + p.rawRules + p.referralMarketing + p.exceptions + p.redirections
-        for (pattern in patterns) {
+    ruleSet.providers.firstNotNullOfOrNull { providerProblem(it) }?.let { return RuleValidation.Invalid(it) }
+    return RuleValidation.Valid(ruleSet)
+}
+
+/** What is wrong with one provider of a user's rules, or null. */
+private fun providerProblem(p: Provider): String? {
+    p.problems.firstOrNull()?.let { return "Provider \"${p.name}\": $it" }
+    val patterns = listOf(p.urlPattern) + p.rules + p.rawRules + p.referralMarketing + p.exceptions + p.redirections
+    patterns.firstOrNull { !compiles(it) }?.let { return "Provider \"${p.name}\" has an invalid pattern: $it" }
+    return redirectRuleProblem(p.redirectRules)?.let { "Provider \"${p.name}\": $it" }
+}
+
+private fun compiles(pattern: String): Boolean =
+    try {
+        Regex(pattern)
+        true
+    } catch (_: java.util.regex.PatternSyntaxException) {
+        false
+    }
+
+/**
+ * The checks the rules repo's CI runs on `redirectRules` (checkRedirectRules.cjs):
+ * the regex compiles, ids are unique, every referenced capture exists, and a
+ * template without placeholders is itself a valid destination.
+ */
+private fun redirectRuleProblem(rules: List<RedirectRule>): String? {
+    val ids = mutableSetOf<String>()
+    for (rule in rules) {
+        if (!ids.add(rule.id)) return "redirect rule \"${rule.id}\" is defined twice"
+        val captures =
             try {
-                Regex(pattern)
+                java.util.regex.Pattern.compile(rule.regex).matcher("").groupCount()
             } catch (_: java.util.regex.PatternSyntaxException) {
-                return RuleValidation.Invalid("Provider \"${p.name}\" has an invalid pattern: $pattern")
+                return "redirect rule \"${rule.id}\" has an invalid regex: ${rule.regex}"
             }
+        rule.referencedCaptures.firstOrNull { it > captures }?.let {
+            return "redirect rule \"${rule.id}\" refers to capture $it, but its regex has $captures"
+        }
+        if (rule.templateCaptures.isEmpty() && rule.resolve(List(captures) { null }) == null) {
+            return "redirect rule \"${rule.id}\" doesn't produce a valid http(s) link"
         }
     }
-    return RuleValidation.Valid(ruleSet)
+    return null
 }
