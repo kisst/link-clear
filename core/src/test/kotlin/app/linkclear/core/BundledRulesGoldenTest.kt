@@ -78,6 +78,16 @@ class BundledRulesGoldenTest {
                 "https://shop.example.com/p?id=7&ttclid=E.C.P.abc&gbraid=0AAA",
                 "https://shop.example.com/p?id=7",
             ),
+            // LinkedIn job search's background request needs its trk (upstream exception);
+            // trk is still stripped on ordinary LinkedIn links.
+            Case(
+                "https://www.linkedin.com/flagship-web/jobs/search-results/?trk=abc&keywords=kotlin",
+                "https://www.linkedin.com/flagship-web/jobs/search-results/?trk=abc&keywords=kotlin",
+            ),
+            Case(
+                "https://www.linkedin.com/jobs/view/1?trk=abc",
+                "https://www.linkedin.com/jobs/view/1",
+            ),
             // Instagram's link wrapper resolves to its http(s) target.
             Case(
                 "https://l.instagram.com/?u=https%3A%2F%2Fexample.com%2Fpage&e=AT0abc",
