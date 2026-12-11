@@ -6,9 +6,10 @@
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
 Link Clear is an Android app that strips tracking parameters from URLs using
-the bundled [ClearURLs](https://github.com/ClearURLs/Rules) ruleset. It works
-entirely offline by default: paste or share a link, get back the same link
-with tracking noise removed.
+the bundled [Link Clear rules](https://github.com/kisst/link-clear-rules), a
+maintained fork of the [ClearURLs](https://gitlab.com/ClearURLs/rules) ruleset.
+It works entirely offline by default: paste or share a link, get back the same
+link with tracking noise removed.
 
 **[Get it on F-Droid](https://f-droid.org/packages/app.linkclear/)** — or
 **[download the latest APK](https://github.com/kisst/link-clear/releases/latest)**
@@ -34,18 +35,27 @@ Obtainium and sideloading.
 - **Automatic action** — when enabled, the share flow skips the confirmation
   screen and automatically performs a chosen action: re-share, copy, or open
   the cleaned link. **Off by default.**
+- **Rules** — the default ruleset plus optional extensions, merged top to
+  bottom. The default is Link Clear rules, bundled with the app. You can
+  switch it off or point it at another location, such as a self-hosted
+  mirror, and "Reset to default" restores the built-in location. Extensions
+  are community rulesets added from https URLs, or rules you paste in
+  ClearURLs JSON format. An extension can replace a default provider by using
+  the same name. See [Rule extensions](docs/rule-extensions.md) for examples
+  and [ADR 0008](docs/adr/0008-own-rules-fork-with-extensions.md) for the design.
 - **Update rules now** — manually trigger a WorkManager job that refreshes
-  the bundled ClearURLs ruleset from `https://rules2.clearurls.xyz/` over an
-  unmetered network connection. Optional; the app ships with a bundled
-  ruleset and works fully offline without ever running this.
+  every URL-backed source over an unmetered connection: the default rules
+  from `https://kisst.github.io/link-clear-rules/` (or your chosen location)
+  and any URL extensions. Optional; the app works fully offline with its
+  bundled rules and never runs this on its own.
 
 ## Privacy
 
 Link Clear is offline by default and requires no runtime permissions. The
 `INTERNET` permission is declared in the manifest but is only exercised by
-two opt-in paths: the shortened-link resolver and the manual rules update.
-Neither runs unless you turn on the corresponding setting or explicitly tap
-"Update rules now."
+two opt-in paths: the shortened-link resolver and user-triggered rule
+downloads. Neither runs unless you turn on the corresponding setting, change
+a rules location or add a rules URL, or explicitly tap "Update rules now."
 
 ## Architecture
 
@@ -92,22 +102,26 @@ workflow, quality gates, and project conventions.
 ## Design decisions
 
 The [`docs/adr/`](docs/adr/) directory records the architectural decisions
-behind Link Clear — why there's no background clipboard monitor, why it reuses
-the ClearURLs ruleset, why unshortening is opt-in, and more.
+behind Link Clear — why there's no background clipboard monitor, why it
+maintains its own fork of the ClearURLs ruleset, why unshortening is opt-in, and
+more.
 
 ## License & credits
 
 Link Clear is licensed under the **GNU General Public License v3.0** — see
 [`LICENSE`](LICENSE).
 
-URL-cleaning rules are sourced from the
-[ClearURLs project](https://github.com/ClearURLs/Rules), licensed under
-LGPL-3.0. A copy of the ruleset is bundled in `:core` so the app works
-offline out of the box; it can optionally be refreshed from
-`https://rules2.clearurls.xyz/` via the "Update rules now" setting.
+URL-cleaning rules come from
+[Link Clear rules](https://github.com/kisst/link-clear-rules), a fork of the
+[ClearURLs project](https://gitlab.com/ClearURLs/rules) rules, licensed under
+LGPL-3.0. A snapshot is bundled in `:core` so the app works offline out of the
+box (refresh it with `scripts/update-bundled-rules.sh`; its source commit is
+recorded in `core/src/main/resources/linkclear/SOURCE`). The app can also
+refresh it from `https://kisst.github.io/link-clear-rules/` via "Update rules
+now".
 
-Downloaded rulesets are validated before use — the response must be valid
-JSON, HTTPS-only, under a size cap, and contain a minimum number of
-providers — but they are **not cryptographically signed**, since ClearURLs
-does not publish signed releases. This is a known limitation; see
-`RuleUpdateWorker` for details.
+Downloaded rulesets are validated before use. The response must be HTTPS,
+under a size cap, and valid JSON. The default ruleset must also look complete
+(a minimum number of providers, well-known providers present), and every
+extension pattern must compile. Downloads are **not cryptographically
+signed**. This is a known limitation; see `RuleUpdateWorker` for details.

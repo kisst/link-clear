@@ -6,6 +6,9 @@ plugins {
 }
 dependencies {
     implementation(libs.kotlinx.serialization.json)
+    // HttpUrl validates redirect targets the way the ClearURLs add-on's WHATWG
+    // URL parser does. Already in the APK through :unshorten.
+    implementation(libs.okhttp)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

@@ -1,0 +1,10 @@
+Own ruleset, custom rules, better unwrapping of redirect links.
+
+* Default rules are now Link Clear rules, a maintained ClearURLs fork: Temu,
+  Threads, Bing, Outlook, more for X, Instagram, YouTube, TikTok and others,
+  ad-click ids on every site.
+* Redirect links are unwrapped as in ClearURLs, now also base64 or doubly
+  encoded targets, and never into a non-link.
+* Add rules from a URL or paste your own.
+* Move the default rules elsewhere.
+* Help and an example in the rule editor.

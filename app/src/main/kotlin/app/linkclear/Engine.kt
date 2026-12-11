@@ -3,8 +3,9 @@ package app.linkclear
 import app.linkclear.core.BundledRules
 import app.linkclear.core.CleanResult
 import app.linkclear.core.CleaningEngine
-import app.linkclear.core.RuleLoader
 import app.linkclear.core.UrlExtractor
+import app.linkclear.core.mergeRuleSets
+import app.linkclear.rules.RuleSourceStore
 import app.linkclear.settings.ResolverMode
 import app.linkclear.unshorten.DirectHeadResolver
 import app.linkclear.unshorten.NoopResolver
@@ -18,13 +19,24 @@ import kotlinx.coroutines.withContext
 object Engine {
     @Volatile private var cached: CleaningEngine? = null
 
-    @Volatile private var appContext: android.content.Context? = null
+    // Bumped by [invalidate]; a build that started before a source change must
+    // not be cached over it.
+    @Volatile private var generation = 0
+
+    /** The configured rule sources. Set by [init]; null only in code paths that never called it. */
+    @Volatile var sources: RuleSourceStore? = null
+        private set
 
     fun init(context: android.content.Context) {
-        appContext = context.applicationContext
+        val app = context.applicationContext
+        sources = RuleSourceStore(app.filesDir, appVersionCode(app), onChanged = ::invalidate)
     }
 
-    fun get(): CleaningEngine = cached ?: build().also { cached = it }
+    fun get(): CleaningEngine {
+        cached?.let { return it }
+        val startedAt = generation
+        return build().also { if (generation == startedAt) cached = it }
+    }
 
     /**
      * Builds and caches the engine on [Dispatchers.Default] so the ruleset parse
@@ -37,17 +49,25 @@ object Engine {
         scope.launch(Dispatchers.Default) { get() }
     }
 
-    private fun build(): CleaningEngine {
-        val f = appContext?.let { java.io.File(java.io.File(it.filesDir, "clearurls"), "data.min.json") }
-        if (f != null && f.exists()) {
-            runCatching { return CleaningEngine(RuleLoader.parse(f.readText())) }
-        }
-        return CleaningEngine(BundledRules.load())
+    /** Drops the cached engine so the next [get] rebuilds it from the current sources. */
+    fun invalidate() {
+        generation++
+        cached = null
     }
 
-    /** Called after a successful rule update to swap in the downloaded ruleset. */
-    fun reloadFrom(jsonText: String) {
-        cached = CleaningEngine(RuleLoader.parse(jsonText))
+    private fun build(): CleaningEngine {
+        val ruleSets = sources?.loadRuleSets() ?: listOf(BundledRules.load())
+        return CleaningEngine(mergeRuleSets(ruleSets))
+    }
+
+    private fun appVersionCode(context: android.content.Context): Long {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        return if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
     }
 }
 

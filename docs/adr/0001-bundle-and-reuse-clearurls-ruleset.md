@@ -1,6 +1,6 @@
 # 0001. Bundle and reuse the ClearURLs ruleset
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0008](0008-own-rules-fork-with-extensions.md)
 - **Date:** 2026-07-14
 
 ## Context

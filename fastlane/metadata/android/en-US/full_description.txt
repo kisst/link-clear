@@ -1,6 +1,6 @@
-Link Clear strips tracking parameters from URLs using the bundled ClearURLs
-ruleset. It works entirely offline by default: paste or share a link, and get
-back the same link with the tracking noise removed.
+Link Clear strips tracking parameters from URLs using its bundled ruleset, a
+maintained fork of ClearURLs. It works entirely offline by default: paste or
+share a link, and get back the same link with the tracking noise removed.
 
 Three ways to clean a link:
 
@@ -19,7 +19,11 @@ Privacy first:
   the tile, or paste — it never watches your clipboard in the background.
 * Two optional, off-by-default network features: resolving shortened links
   (t.co, bit.ly, and similar) before cleaning, and manually refreshing the
-  bundled ruleset. Neither runs unless you turn it on.
+  rules. Neither runs unless you turn it on.
+
+Customisable rules: point the default ruleset at your own mirror, add
+community rulesets from a URL, or paste your own rules.
 
 Link Clear is free software licensed under the GNU General Public License v3.0.
-URL-cleaning rules come from the ClearURLs project (LGPL-3.0).
+URL-cleaning rules come from Link Clear rules, a fork of the ClearURLs project
+(LGPL-3.0).

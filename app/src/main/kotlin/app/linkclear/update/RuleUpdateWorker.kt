@@ -1,65 +1,105 @@
 package app.linkclear.update
 
 import android.content.Context
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.linkclear.Engine
 import app.linkclear.core.RuleLoader
+import app.linkclear.core.RuleValidation
+import app.linkclear.core.validateCustomRules
+import app.linkclear.rules.RuleSourceStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Integrity note: ClearURLs publishes no signed releases, so the downloaded ruleset
- * cannot be cryptographically verified. Instead of trusting a bare parse, the update
- * applies [validateRuleset]: a provider-count band plus a check that well-known
- * providers are present. This rejects a truncated, empty-shell, or wildly-inflated
- * payload from a compromised or misbehaving endpoint. It is NOT authentication — a
- * sophisticated attacker able to serve well-formed rules over the pinned HTTPS host
- * could still pass. Future work: pin a signature or checksum once upstream signs.
+ * Refreshes every enabled rule source that has a URL: the default Link Clear
+ * rules (or wherever the user pointed them) and any remote extensions. Each
+ * source is fetched and validated on its own, so one broken URL never blocks the
+ * others; a failure is recorded on that source and shown in Settings.
+ *
+ * Integrity note: the rules are not signed, so a download cannot be
+ * cryptographically verified. Instead of trusting a bare parse, the default
+ * ruleset must pass [validateRuleset]: a provider-count band plus a check that
+ * well-known providers are present, since it has to be a complete ruleset. This
+ * rejects a truncated, empty-shell, or wildly-inflated payload from a compromised
+ * or misbehaving endpoint. Extensions get [validateCustomRules] (parses,
+ * non-empty, every pattern compiles) since they are meant to be partial. It is
+ * NOT authentication — a sophisticated attacker able to serve well-formed rules
+ * over HTTPS could still pass. Future work: verify the published SHA-256 or a
+ * signature.
  */
 class RuleUpdateWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
     override suspend fun doWork(): Result =
         withContext(Dispatchers.IO) {
-            try {
-                val text = fetchRuleset(RULES_URL)
-                val parsed = RuleLoader.parse(text)
-                if (!validateRuleset(parsed)) return@withContext Result.retry()
-                val dir = File(applicationContext.filesDir, "clearurls").apply { mkdirs() }
-                val tmp = File(dir, "data.min.json.tmp")
-                val dst = File(dir, "data.min.json")
-                tmp.writeText(text)
-                if (!tmp.renameTo(dst)) {
-                    tmp.copyTo(dst, overwrite = true)
-                    tmp.delete()
+            val store = Engine.sources ?: return@withContext Result.failure()
+            var transientFailure = false
+            for (source in store.sources.value.filter { it.enabled && it.effectiveUrl != null }) {
+                try {
+                    val text = fetchRuleset(requireNotNull(source.effectiveUrl))
+                    val error = validationError(source.id, text)
+                    if (error == null) store.saveDownloaded(source.id, text) else store.recordError(source.id, error)
+                } catch (e: IOException) {
+                    transientFailure = true
+                    store.recordError(source.id, "Download failed: ${e.message ?: e.javaClass.simpleName}")
+                } catch (e: Exception) {
+                    store.recordError(source.id, "Download rejected: ${e.message ?: e.javaClass.simpleName}")
                 }
-                Engine.reloadFrom(text)
-                Result.success()
-            } catch (_: Exception) {
-                Result.retry()
             }
+            if (transientFailure && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
         }
 
     companion object {
-        const val RULES_URL = "https://rules2.clearurls.xyz/data.minify.json"
         const val MIN_PROVIDERS = 50
 
-        // Upper bound: the real ClearURLs ruleset has a few hundred providers.
-        // A payload an order of magnitude larger is almost certainly hostile or
-        // corrupt, even if it parsed and cleared the size cap.
+        // Upper bound: a real ruleset has a few hundred providers. A payload an
+        // order of magnitude larger is almost certainly hostile or corrupt, even
+        // if it parsed and cleared the size cap.
         const val MAX_PROVIDERS = 5000
         const val MAX_BYTES = 5 * 1024 * 1024
         const val TIMEOUT_MS = 10_000
 
-        // A subset of long-standing ClearURLs provider keys. A genuine ruleset
-        // always contains these; their absence signals a truncated or spoofed file.
+        // Network errors are retried with WorkManager's backoff, but not forever:
+        // a user-added URL that is simply gone should not keep the job alive.
+        const val MAX_ATTEMPTS = 3
+
+        // A subset of long-standing provider keys. A genuine ruleset always
+        // contains these; their absence signals a truncated or spoofed file.
         val REQUIRED_PROVIDERS = setOf("globalRules", "google", "amazon")
+
+        /** Queues a refresh of all URL-backed sources, on an unmetered network. */
+        fun enqueue(context: Context) {
+            WorkManager.getInstance(context).enqueue(
+                OneTimeWorkRequestBuilder<RuleUpdateWorker>()
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build())
+                    .build(),
+            )
+        }
     }
 }
+
+/**
+ * Returns why downloaded [text] for source [sourceId] must not be used, or null if
+ * it is acceptable. The default ruleset gets the strict structural check, wherever
+ * it is downloaded from; extensions get the generic custom-rules check.
+ */
+internal fun validationError(
+    sourceId: String,
+    text: String,
+): String? =
+    if (sourceId == RuleSourceStore.DEFAULT_ID) {
+        val parsed = runCatching { RuleLoader.parse(text) }.getOrNull()
+        if (parsed != null && validateRuleset(parsed)) null else "Downloaded rules are not a complete ruleset"
+    } else {
+        (validateCustomRules(text) as? RuleValidation.Invalid)?.reason
+    }
 
 /**
  * Structural sanity check for a parsed ruleset, factored out of [RuleUpdateWorker]
