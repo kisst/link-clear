@@ -1,0 +1,8 @@
+Own ruleset and custom rules.
+
+* Default rules are now Link Clear rules, a maintained ClearURLs fork. New:
+  Temu, Threads, and more for X, Instagram, YouTube, TikTok, eBay, AliExpress
+  and others, plus common ad-click ids on every site.
+* Add rules from a URL or paste your own; they apply on top of the defaults.
+* Point the default rules at another location, or reset it.
+* Built-in help and an example in the rule editor.
