@@ -41,7 +41,8 @@ Obtainium and sideloading.
   mirror, and "Reset to default" restores the built-in location. Extensions
   are community rulesets added from https URLs, or rules you paste in
   ClearURLs JSON format. An extension can replace a default provider by using
-  the same name. See [ADR 0008](docs/adr/0008-own-rules-fork-with-extensions.md).
+  the same name. See [Rule extensions](docs/rule-extensions.md) for examples
+  and [ADR 0008](docs/adr/0008-own-rules-fork-with-extensions.md) for the design.
 - **Update rules now** — manually trigger a WorkManager job that refreshes
   every URL-backed source over an unmetered connection: the default rules
   from `https://kisst.github.io/link-clear-rules/` (or your chosen location)
