@@ -44,7 +44,8 @@ object RuleHelp {
     const val EXAMPLE_CLEAN = "https://www.example.org/a?id=2"
 
     const val EXTENSIONS_GUIDE_URL = "https://github.com/kisst/link-clear/blob/main/docs/rule-extensions.md"
-    const val WRITING_GUIDE_URL = "https://github.com/kisst/link-clear-rules/blob/main/docs/writing-rules.md"
+    const val WRITING_GUIDE_URL = "https://kisst.github.io/link-clear-rules/guide.html"
+    const val PLAYGROUND_URL = "https://kisst.github.io/link-clear-rules/"
 
     /** A help section: a heading, paragraphs, and an optional monospace snippet. */
     data class Section(val title: String, val paragraphs: List<String>, val code: String? = null)
@@ -144,6 +145,9 @@ fun RuleHelpDialog(
                 }
                 TextButton(onClick = { uriHandler.openUri(RuleHelp.WRITING_GUIDE_URL) }) {
                     Text("Writing rules, with more examples")
+                }
+                TextButton(onClick = { uriHandler.openUri(RuleHelp.PLAYGROUND_URL) }) {
+                    Text("Playground: test rules on links")
                 }
             }
         },

@@ -8,8 +8,12 @@ examples you can paste into the app.
 
 For how to write the patterns themselves (escaping, deciding what is tracking,
 more examples), see
-[Writing rules](https://github.com/kisst/link-clear-rules/blob/main/docs/writing-rules.md)
-in the rules repo. Extensions use the same format.
+[Writing rules](https://kisst.github.io/link-clear-rules/guide.html)
+on the rules site. Extensions use the same format. To try rules before you
+add them, use the
+[playground](https://kisst.github.io/link-clear-rules/): it applies your
+rules on top of the default ones as the app does, and shows which rule does
+what to each link.
 
 - [How sources combine](#how-sources-combine)
 - [A first local extension](#a-first-local-extension)
@@ -129,7 +133,7 @@ The app only follows a destination that decodes to an http(s) link, so a
 rule that captures the wrong thing leaves the link alone. `redirectRules` is
 the ClearURLs add-on's format and the app decodes exactly as the add-on does.
 All fields and decoding steps are described in
-[Writing rules](https://github.com/kisst/link-clear-rules/blob/main/docs/writing-rules.md#7-an-encoded-destination).
+[Writing rules](https://kisst.github.io/link-clear-rules/guide.html#7-an-encoded-destination).
 
 ## Fixing a default rule
 
