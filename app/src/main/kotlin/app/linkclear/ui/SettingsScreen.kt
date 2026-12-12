@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -114,6 +113,8 @@ fun SettingsScreen(
     onToggleAutoAction: (Boolean) -> Unit,
     autoActionType: AutoAction,
     onSelectAutoActionType: (AutoAction) -> Unit,
+    ruleSources: List<RuleSourceItem>,
+    ruleSourceActions: RuleSourceActions,
     onUpdateRules: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -218,14 +219,8 @@ fun SettingsScreen(
             }
         }
 
-        SettingsSection("Rules & about") {
-            Text(
-                "URL-cleaning rules from the ClearURLs project (LGPL-3.0). " +
-                    "Link Clear is licensed GPL-3.0.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(onClick = onUpdateRules) { Text("Update rules now") }
+        SettingsSection("Rules") {
+            RuleSourcesContent(ruleSources, ruleSourceActions, onUpdateRules)
         }
     }
 }

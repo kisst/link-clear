@@ -15,8 +15,9 @@ built the way it is. A few are load-bearing for any contribution:
   accessibility services, or foreground monitors.
 - [Opt-in network unshortening](docs/adr/0003-opt-in-network-unshortening.md)
   — network access is off by default and isolated in `:unshorten`.
-- [Bundle and reuse the ClearURLs ruleset](docs/adr/0001-bundle-and-reuse-clearurls-ruleset.md)
-  — we consume community rules rather than writing our own.
+- [Maintain our own rules fork](docs/adr/0008-own-rules-fork-with-extensions.md)
+  — cleaning rules live in a separate repo, a fork of ClearURLs, not in this
+  one.
 
 Then:
 
@@ -93,11 +94,13 @@ version strings in build files.
 
 ## Cleaning rules
 
-Link Clear does not maintain its own ruleset — it bundles and reuses
-[ClearURLs](https://github.com/ClearURLs/Rules). If a specific site isn't being
-cleaned correctly because of a missing or wrong rule, the fix usually belongs
-**upstream in ClearURLs**. If it's a parsing or application bug on our side,
-that's a `:core` fix with a regression test.
+Cleaning rules live in
+[kisst/link-clear-rules](https://github.com/kisst/link-clear-rules), a fork of
+ClearURLs. If a specific site isn't being cleaned correctly because of a
+missing or wrong rule, open a PR or issue **there**. After a rules change is
+published, refresh the bundled snapshot with `scripts/update-bundled-rules.sh`
+and add a case to `BundledRulesGoldenTest`. If it's a parsing or application bug
+on our side, that's a `:core` fix with a regression test.
 
 ## License
 

@@ -2,11 +2,14 @@ package app.linkclear.update
 
 import app.linkclear.core.Provider
 import app.linkclear.core.RuleSet
+import app.linkclear.rules.RuleSourceStore
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -101,5 +104,18 @@ class RuleUpdateWorkerTest {
         assertThrows(IOException::class.java) {
             readBoundedResponse(connectionTo(server))
         }
+    }
+
+    @Test
+    fun `extensions get the generic validation`() {
+        assertNull(validationError("remote-x", """{"providers":{"p":{"urlPattern":".*","rules":["a"]}}}"""))
+        assertNotNull(validationError("remote-x", "<html>not rules</html>"))
+    }
+
+    @Test
+    fun `the default ruleset must be complete wherever it comes from`() {
+        // Valid as an extension, but far too small to stand in for the default ruleset.
+        val small = """{"providers":{"p":{"urlPattern":".*","rules":["a"]}}}"""
+        assertNotNull(validationError(RuleSourceStore.DEFAULT_ID, small))
     }
 }

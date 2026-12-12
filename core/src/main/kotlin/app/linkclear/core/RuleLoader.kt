@@ -9,6 +9,7 @@ object RuleLoader {
         val raw = json.decodeFromString(RawRuleFile.serializer(), jsonText)
         val providers =
             raw.providers.map { (name, p) ->
+                val declared = p.redirectRules.map { RedirectRuleReader.read(it) }
                 Provider(
                     name = name,
                     urlPattern = p.urlPattern,
@@ -18,6 +19,8 @@ object RuleLoader {
                     referralMarketing = p.referralMarketing,
                     exceptions = p.exceptions,
                     redirections = p.redirections,
+                    redirectRules = declared.mapNotNull { it.getOrNull() },
+                    problems = declared.mapNotNull { it.exceptionOrNull()?.message?.let { m -> "redirect rule $m" } },
                 )
             }
         return RuleSet(providers)

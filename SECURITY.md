@@ -63,9 +63,11 @@ Out of scope:
 - Vulnerabilities in **third-party services** the user explicitly configures
   (e.g. `unshorten.me`, `unshorten.it`, a self-hosted resolver) — report those
   to the respective provider.
-- Vulnerabilities in the upstream **ClearURLs** ruleset or its distribution
-  host (`rules2.clearurls.xyz`) — report those to the
-  [ClearURLs project](https://github.com/ClearURLs/Rules).
+- Problems with an individual cleaning rule. Report those to
+  [kisst/link-clear-rules](https://github.com/kisst/link-clear-rules), or
+  privately as above if a rule could be abused.
+- Rule sources the user adds themselves (extension URLs, or a changed default
+  location). Report those to whoever publishes them.
 - Issues requiring a rooted device, a physical-access attacker who can already
   read app-private storage, or a malicious app already granted equivalent OS
   privileges.
