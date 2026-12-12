@@ -93,6 +93,20 @@ class BundledRulesGoldenTest {
                 "https://l.instagram.com/?u=https%3A%2F%2Fexample.com%2Fpage&e=AT0abc",
                 "https://example.com/page",
             ),
+            // Bing's click tracking keeps the destination base64url-encoded in `u`
+            // (a declared redirect rule; a plain redirection can't decode it).
+            Case(
+                "https://www.bing.com/ck/a?!&&p=6e5c1f2b&ptn=3&ver=2" +
+                    "&u=a1aHR0cHM6Ly9lbi53aWtpcGVkaWEub3JnL3dpa2kvVVJM&ntb=1",
+                "https://en.wikipedia.org/wiki/URL",
+            ),
+            // Outlook Safe Links wraps the destination in `url`; trackers on the
+            // destination are removed after unwrapping.
+            Case(
+                "https://nam12.safelinks.protection.outlook.com/?data=05%7C02" +
+                    "&url=https%3A%2F%2Fexample.com%2Fnews%3Fid%3D42%26utm_source%3Dmail&reserved=0",
+                "https://example.com/news?id=42",
+            ),
         )
 
     @Test fun `bundled ruleset cleans real-world urls`() {
